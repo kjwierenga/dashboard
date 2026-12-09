@@ -3,6 +3,7 @@ from typing import Any
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import numpy as np
 import tempfile
 
@@ -36,6 +37,7 @@ class StreamlitDashboard:
         xscale: str,
         yscale: str,
         palette: str = "Viridis",
+        selected: Any = None,
     ) -> Any:
         df_plot = df.copy()
 
@@ -80,6 +82,39 @@ class StreamlitDashboard:
             fig.update_yaxes(
                 tickmode="array", tickvals=list(range(len(y_cats))), ticktext=y_cats
             )
+
+        # Points selected in the table get a bigger dot in the same color
+        if selected is not None and len(selected) > 0:
+            sel = df_plot[df_plot.index.isin(selected)]
+            marker = dict(size=14, line=dict(color="black", width=2))
+            if color_arg is not None and pd.api.types.is_numeric_dtype(
+                df_plot[color_arg]
+            ):
+                marker.update(
+                    color=sel[color_arg],
+                    colorscale=fig.layout.coloraxis.colorscale,
+                    cmin=df_plot[color_arg].min(),
+                    cmax=df_plot[color_arg].max(),
+                    showscale=False,
+                )
+            elif color_arg is not None:
+                # one color per category, copied from the traces that plotly made
+                by_name = {t.name: t.marker.color for t in fig.data}
+                marker["color"] = [by_name.get(str(v)) for v in sel[color_arg]]
+            fig.add_trace(
+                go.Scatter(
+                    x=sel["_x"],
+                    y=sel["_y"],
+                    mode="markers",
+                    marker=marker,
+                    hoverinfo="skip",
+                    showlegend=False,
+                    name="selected",
+                )
+            )
+
+        # Keep the zoom when only the table selection changes
+        fig.update_layout(uirevision=f"{x}|{y}|{xscale}|{yscale}|{len(df)}")
 
         if xscale == "log":
             fig.update_xaxes(type="log")
@@ -164,6 +199,18 @@ class StreamlitDashboard:
         if not show_table:
             plot_height = int(plot_height * 1.5)
 
+        if pd.api.types.is_numeric_dtype(filtered_df[yvariable]):
+            table_df = filtered_df.sort_values(yvariable)
+        else:
+            table_df = filtered_df
+
+        # Rows selected in the table, from the previous run of the script
+        selected = []
+        table_state = st.session_state.get("ktd_table")
+        if show_table and table_state is not None:
+            rows = [r for r in table_state.selection.rows if r < len(table_df)]
+            selected = table_df.index[rows]
+
         fig = self.plot_scatter(
             filtered_df,
             xvariable,
@@ -172,6 +219,7 @@ class StreamlitDashboard:
             xscale,
             yscale,
             palette=palette,
+            selected=selected,
         )
 
         st.plotly_chart(fig, height=plot_height, width="stretch")
@@ -179,11 +227,12 @@ class StreamlitDashboard:
         if show_table:
             st.markdown("---")
 
-            if pd.api.types.is_numeric_dtype(filtered_df[yvariable]):
-                sorted_df = filtered_df.sort_values(yvariable)
-                st.dataframe(sorted_df)
-            else:
-                st.dataframe(filtered_df)
+            st.dataframe(
+                table_df,
+                key="ktd_table",
+                on_select="rerun",
+                selection_mode="multi-row",
+            )
 
 
 def serve_streamlit(cachefile: str | None = None, show_table: bool = True) -> None:
