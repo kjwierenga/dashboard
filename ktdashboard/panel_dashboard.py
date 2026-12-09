@@ -16,6 +16,9 @@ from bokeh.plotting import ColumnDataSource, figure
 
 from ktdashboard.dashboard import Dashboard
 
+# Load the BokehJS code for DataTable, otherwise the browser cannot show the table
+pn.extension("bokeh-tables")
+
 
 class PanelDashboard:
     def __init__(
