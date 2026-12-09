@@ -30,10 +30,12 @@ class PanelDashboard:
         self.scalar_value_keys = self.model.scalar_value_keys
         self.tune_param_keys = self.model.tune_param_keys
         self.all_tune_params = self.model.all_tune_params
-        self.source = ColumnDataSource(data=self._df_categorical_to_str(self.data_df))
         self.selected_tune_params = {
-            key: self.all_tune_params[key].copy() for key in self.tune_param_keys
+            key: list(v) for key, v in self.model.default_selection.items()
         }
+        self.source = ColumnDataSource(
+            data=self._df_categorical_to_str(self.model.get_filtered_df())
+        )
 
         # layout parameters
         self.plot_height = 600
@@ -56,13 +58,7 @@ class PanelDashboard:
 
         # find default key
         if default_key is None:
-            default_key = "GFLOP/s"
-            if default_key not in self.scalar_value_keys:
-                default_key = (
-                    "time"
-                    if "time" in self.scalar_value_keys
-                    else (self.scalar_value_keys[0] if self.scalar_value_keys else None)
-                )
+            default_key = self.model.default_key if self.scalar_value_keys else None
 
         # Widgets
         self.yvariable = pnw.Select(
@@ -107,7 +103,9 @@ class PanelDashboard:
         for tune_param in self.tune_param_keys:
             values = self.all_tune_params[tune_param]
             multi_choice = pnw.MultiChoice(
-                name=tune_param, value=values, options=values
+                name=tune_param,
+                value=self.model.default_selection[tune_param],
+                options=values,
             )
             self.dashboard.sidebar.append(multi_choice)
             row = pn.bind(self.update_data_selection, tune_param, multi_choice)
@@ -242,9 +240,7 @@ class PanelDashboard:
             sizing_mode="stretch_width",
         )
 
-        pane_title = (
-            f"## Auto-tuning {self.model.kernel_name} on {self.model.device_name}"
-        )
+        pane_title = f"## {self.model.title}"
 
         if show_table:
             bokeh_pane = pn.pane.Bokeh(

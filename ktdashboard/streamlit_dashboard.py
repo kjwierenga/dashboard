@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import numpy as np
+import os
 import tempfile
 
 from dashboard import Dashboard
@@ -19,7 +20,8 @@ class StreamlitDashboard:
         self.show_table = show_table
 
     def load_from_uploaded_file(self, uploaded_file) -> None:
-        tf = tempfile.NamedTemporaryFile(delete=False, suffix=".json")
+        suffix = os.path.splitext(uploaded_file.name)[1] or ".json"
+        tf = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
         content = uploaded_file.read()
         tf.write(content)
         tf.flush()
@@ -136,7 +138,9 @@ class StreamlitDashboard:
         st.set_page_config(layout="wide", page_title="Kernel Tuner Dashboard")
 
         if self.model is None:
-            uploaded = st.sidebar.file_uploader("Upload a cache file", type=["json"])
+            uploaded = st.sidebar.file_uploader(
+                "Upload a cache file", type=["json", "parquet"]
+            )
             if uploaded is None:
                 st.info("Upload a cache JSON file via the sidebar to get started.")
                 return
@@ -150,17 +154,14 @@ class StreamlitDashboard:
         device_name = self.model.device_name
 
         st.sidebar.markdown(f"**Kernel:** {kernel_name}")
-        st.sidebar.markdown(f"**Device:** {device_name}")
+        if device_name:
+            st.sidebar.markdown(f"**Device:** {device_name}")
 
         scalar_value_keys = self.model.scalar_value_keys
         tune_param_keys = self.model.tune_param_keys
         all_tune_params = self.model.all_tune_params
 
-        default_key = (
-            "GFLOP/s"
-            if "GFLOP/s" in scalar_value_keys
-            else ("time" if "time" in scalar_value_keys else scalar_value_keys[0])
-        )
+        default_key = self.model.default_key
 
         yvariable = st.sidebar.selectbox(
             "Y", options=scalar_value_keys, index=scalar_value_keys.index(default_key)
@@ -196,13 +197,15 @@ class StreamlitDashboard:
         selections = {}
         for tp in tune_param_keys:
             selections[tp] = st.sidebar.multiselect(
-                tp, options=all_tune_params[tp], default=list(all_tune_params[tp])
+                tp,
+                options=all_tune_params[tp],
+                default=self.model.default_selection[tp],
             )
             self.model.update_selection(tp, selections[tp])
 
         filtered_df = self.model.get_filtered_df()
 
-        st.markdown(f"### Auto-tuning {kernel_name} on {device_name}")
+        st.markdown(f"### {self.model.title}")
 
         plot_height = self.plot_height
         if not show_table:
