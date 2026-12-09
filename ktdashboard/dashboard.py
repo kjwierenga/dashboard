@@ -22,15 +22,13 @@ class Dashboard:
         self.kernel_name = cached_data.get("kernel_name", "<unknown>")
         self.device_name = cached_data.get("device_name", "<unknown>")
         self.objective = cached_data.get("objective", "time")
+        # newer cache files store a list of objectives, use the first one
+        if isinstance(self.objective, list):
+            self.objective = self.objective[0]
 
         # raw performance records
         data = list(cached_data.get("cache", {}).values())
-        data = [
-            d
-            for d in data
-            if d.get(self.objective) != 1e20
-            and not isinstance(d.get(self.objective), str)
-        ]
+        data = [d for d in data if self.is_valid(d)]
 
         self.index = len(data)
         self._all_data = data
@@ -93,6 +91,11 @@ class Dashboard:
             key: self.all_tune_params[key].copy() for key in self.tune_param_keys
         }
 
+    def is_valid(self, record: Dict[str, Any]) -> bool:
+        """Failed configurations have no objective value, or a placeholder for it."""
+        value = record.get(self.objective)
+        return value is not None and value != 1e20 and not isinstance(value, str)
+
     def close(self):
         try:
             self.cache_file_handle.close()
@@ -127,7 +130,9 @@ class Dashboard:
         if new_contents:
             # process new contents (parse as JSON, make into dict that goes into source.stream)
             new_contents_json = "{" + new_contents[:-1] + "}"
-            new_data = list(json.loads(new_contents_json).values())
+            new_data = [
+                d for d in json.loads(new_contents_json).values() if self.is_valid(d)
+            ]
             for i, element in enumerate(new_data):
                 stream_dict = {
                     k: [v]
