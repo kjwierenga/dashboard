@@ -16,6 +16,9 @@ from bokeh.plotting import ColumnDataSource, figure
 
 from ktdashboard.dashboard import Dashboard
 
+# Load the BokehJS code for DataTable, otherwise the browser cannot show the table
+pn.extension("bokeh-tables")
+
 
 class PanelDashboard:
     def __init__(
@@ -198,7 +201,22 @@ class PanelDashboard:
             )
 
         f = figure(**plot_options)
-        f.scatter(x, y, size=5, color=color, alpha=0.5, source=self.source)
+        # Points selected in the table (or with box select) get a bigger dot in
+        # the same color, the other points stay as they are
+        renderer = f.scatter(
+            x,
+            y,
+            size=5,
+            color=color,
+            alpha=0.5,
+            source=self.source,
+            selection_alpha=1.0,
+            selection_line_color="black",
+            selection_line_width=2,
+            nonselection_alpha=0.5,
+        )
+        # Bokeh has no selection_size option, so we make the larger glyph ourselves
+        renderer.selection_glyph.size = 14
         f.xaxis.axis_label = xvariable
         f.yaxis.axis_label = yvariable
 
