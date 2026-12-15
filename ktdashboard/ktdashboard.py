@@ -39,6 +39,8 @@ def main():
             "-m",
             "streamlit",
             "run",
+            "--server.showEmailPrompt=false",
+            "--browser.gatherUsageStats=false",
             script_path,
             "--",
         ]
@@ -49,7 +51,7 @@ def main():
         return
 
     if args.backend == "panel":
-        from panel_dashboard import serve_panel
+        from ktdashboard.panel_dashboard import serve_panel
 
         serve_panel(args.filename)
         return
