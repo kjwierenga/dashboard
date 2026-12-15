@@ -112,6 +112,15 @@ class StreamlitDashboard:
                     name="selected",
                 )
             )
+            # A fine cross-hair through each selected point (not for big selections)
+            if len(sel) <= 20:
+                # white on the dark theme, black on the light theme
+                theme = getattr(getattr(st, "context", None), "theme", None)
+                is_dark = getattr(theme, "type", None) == "dark"
+                line = dict(color="white" if is_dark else "black", width=0.5)
+                for px_, py_ in zip(sel["_x"], sel["_y"]):
+                    fig.add_vline(x=px_, line=line, layer="below")
+                    fig.add_hline(y=py_, line=line, layer="below")
 
         # Keep the zoom when only the table selection changes
         fig.update_layout(uirevision=f"{x}|{y}|{xscale}|{yscale}|{len(df)}")

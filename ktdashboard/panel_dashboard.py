@@ -217,6 +217,19 @@ class PanelDashboard:
         )
         # Bokeh has no selection_size option, so we make the larger glyph ourselves
         renderer.selection_glyph.size = 14
+
+        # A fine cross-hair through each selected point. The lines are invisible
+        # unless their row is selected.
+        crosshair = dict(
+            line_color="black",
+            line_width=0.5,
+            line_alpha=0,
+            selection_line_alpha=0.8,
+            nonselection_line_alpha=0,
+            source=self.source,
+        )
+        f.vspan(x=x, **crosshair)
+        f.hspan(y=y, **crosshair)
         f.xaxis.axis_label = xvariable
         f.yaxis.axis_label = yvariable
 
